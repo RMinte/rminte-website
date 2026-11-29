@@ -263,7 +263,7 @@
   <script>
     // ja/ko/es/fr carry their own catalog file; zh and en need none. Resolve the language the way i18n.js does and load only that file.
     (function (up) {
-      var ok = /^(zh|en|ja|ko|es|fr)$/, c = window.RM_CATALOG = { base: up + 'assets/translations/', v: 'copy-20261125' };
+      var ok = /^(zh|en|ja|ko|es|fr)$/, c = window.RM_CATALOG = { base: up + 'assets/translations/', v: 'wiznet-spotlight-1' };
       c.load = function () {
         var s; try { s = localStorage.getItem('rm-soft-lang'); } catch (e) {}
         var l = [new URLSearchParams(location.search).get('lang'), (location.hash.match(/^#(zh|en|ja|ko|es|fr)-/) || [])[1], document.documentElement.dataset.searchLanguage, s, window.RM_DEFAULT_LANG].filter(function (x) { return ok.test(x); })[0];
@@ -285,7 +285,7 @@
     })('../');
   </script>
   <script src="../assets/i18n.js?v=search-locale-1" defer=""></script>
-  <script src="../assets/site-data.js?v=copy-20261125" defer=""></script>
+  <script src="../assets/site-data.js?v=wiznet-spotlight-1" defer=""></script>
   <script src="../assets/footer.js?v=copy-20261125" defer=""></script>
   <script src="../assets/nav-glide.js?v=glide-1" defer=""></script>
   <script src="benchmark-particles.js" defer=""></script>
