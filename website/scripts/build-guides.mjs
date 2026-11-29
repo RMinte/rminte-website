@@ -485,7 +485,7 @@ function siteNavigationTemplate() {
 }
 
 function pageTemplate(config, rendered) {
-  const guideAssetVersion = 'api-readable-20261107';
+  const guideAssetVersion = 'search-label-size-1';
   const catalogVersion = 'wiznet-spotlight-1';
   const scFontVersion = '?v=copy-20261125';
   const pageData = JSON.stringify({
@@ -510,7 +510,7 @@ function pageTemplate(config, rendered) {
   <script src="../assets/motion.js?v=stage2-2" defer></script>
   <script src="../assets/input-mode.js?v=input-2" defer></script>
   <link rel="stylesheet" href="../assets/brand.css?v=v2-core-2">
-  <link rel="stylesheet" href="../assets/styles.css?v=wiznet-spotlight-1">
+  <link rel="stylesheet" href="../assets/styles.css?v=hero-figure-fonts-1">
   <link rel="stylesheet" href="../assets/guides.css?v=${guideAssetVersion}">
   <script id="guidePageData" type="application/json">${pageData}</script>
   <script>
