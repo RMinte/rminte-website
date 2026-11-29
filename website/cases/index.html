@@ -13,14 +13,14 @@
   <link rel="icon" type="image/png" sizes="512x512" href="../assets/images/favicon.png?v=20261009"><link rel="icon" type="image/svg+xml" sizes="any" href="../assets/images/favicon.svg?v=20261009">
   <script src="../assets/motion.js?v=stage2-2" defer></script>
   <script src="../assets/input-mode.js?v=input-2" defer></script>
-  <link rel="stylesheet" href="../assets/brand.css?v=d10-1">
-  <link rel="stylesheet" href="../assets/styles.css?v=sample-2">
+  <link rel="stylesheet" href="../assets/brand.css?v=v2-core-2">
+  <link rel="stylesheet" href="../assets/styles.css?v=home-scroll-1">
   <link rel="stylesheet" href="../assets/case-ui.css?v=password-visibility-1">
   <link rel="stylesheet" href="cases.css?v=case-details-1">
   <script>
     // ja/ko/es/fr carry their own catalog file; zh and en need none. Resolve the language the way i18n.js does and load only that file.
     (function (up) {
-      var ok = /^(zh|en|ja|ko|es|fr)$/, c = window.RM_CATALOG = { base: up + 'assets/translations/', v: 'copy-20261125' };
+      var ok = /^(zh|en|ja|ko|es|fr)$/, c = window.RM_CATALOG = { base: up + 'assets/translations/', v: 'wiznet-spotlight-1' };
       c.load = function () {
         var s; try { s = localStorage.getItem('rm-soft-lang'); } catch (e) {}
         var l = [new URLSearchParams(location.search).get('lang'), (location.hash.match(/^#(zh|en|ja|ko|es|fr)-/) || [])[1], s, window.RM_DEFAULT_LANG].filter(function (x) { return ok.test(x); })[0];
@@ -41,17 +41,18 @@
       if (!c.load()) document.write('<script src="' + up + 'visitor-language.js"><\/script><script>RM_CATALOG.load()<\/script>');
     })('../');
   </script>
-  <script src="../assets/i18n.js?v=catalogs-20261004" defer></script>
+  <script src="../assets/i18n.js?v=search-locale-1" defer></script>
   <script src="../assets/case-auth.js?v=copy-20261125" defer></script>
-  <script src="../assets/site-data.js?v=copy-20261125" defer></script>
+  <script src="../assets/site-data.js?v=wiznet-spotlight-1" defer></script>
   <script src="../assets/footer.js?v=copy-20261125" defer></script>
   <script src="../assets/nav-glide.js?v=glide-1" defer></script>
   <script src="case-demo.js?v=voxdock-case-1" defer></script>
   <link rel="stylesheet" href="case-demo.css?v=preview-review-20261019-merged22">
-  <script type="module" src="cases.js?v=copy-20261125" defer></script>
+  <script type="module" src="cases.js?v=skip-link-1" defer></script>
   <script type="module" src="wave.js?v=cases-wave-20261013"></script>
 </head>
 <body class="brand-page cases-body">
+  <a class="skip-link" href="#main" data-i18n-text data-zh="跳至主要内容" data-en="Skip to main content">跳至主要内容</a>
   <header class="site-shell" aria-label="主导航" data-i18n-aria-label-zh="主导航" data-i18n-aria-label-en="Main navigation">
     <a class="brand-mark" href="../index.html#hero" aria-label="RMinte 首页" data-i18n-aria-label-zh="RMinte 首页" data-i18n-aria-label-en="RMinte home">
       <img src="../assets/images/logo-white.svg" alt="RMinte">
@@ -92,7 +93,7 @@
     </div>
   </div>
 
-  <main class="cs-main" id="main">
+  <main class="cs-main" id="main" tabindex="-1">
     <section class="cs-hero">
       <img class="cs-hero-art" src="intent.svg" alt="" aria-hidden="true">
       <p class="cs-eyebrow" data-case-text data-zh="应用案例" data-en="Application cases">应用案例</p>
