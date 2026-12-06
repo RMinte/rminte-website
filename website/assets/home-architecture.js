@@ -273,6 +273,8 @@ window.RMArchitecture = (() => {
   let pointerActive = false;
   let isVisible = false;
   let frameId = 0;
+  let needsDraw = false;
+  let dirtyFonts = true;
   let lastNow = performance.now();
   let cw = 0;
   let ch = 0;
@@ -281,7 +283,7 @@ window.RMArchitecture = (() => {
   let tx = 0;
   let ty = 0;
   let listenersBound = false;
-  let resizeObserver = null;
+  const watchedLinks = new WeakSet();
 
   function activeScene() {
     return scenes[activeKey];
@@ -361,15 +363,17 @@ window.RMArchitecture = (() => {
         const id = btn.dataset.part;
         inspectedId = inspectedId === id ? null : id;
         syncPressed();
-        if (reduceMotion.matches || !frameId) drawOnce();
+        invalidate();
       });
       btn.addEventListener('focus', () => {
         hoveredId = btn.dataset.part;
-        if (reduceMotion.matches || !frameId) drawOnce();
+        invalidate();
       });
       btn.addEventListener('blur', () => {
-        if (hoveredId === btn.dataset.part) hoveredId = null;
-        if (reduceMotion.matches || !frameId) drawOnce();
+        if (hoveredId === btn.dataset.part) {
+          hoveredId = null;
+          invalidate();
+        }
       });
     });
 
@@ -384,16 +388,14 @@ window.RMArchitecture = (() => {
   }
 
   function resizeCanvas() {
-    if (!stageEl || !canvasEl) return false;
+    if (!stageEl || !canvasEl) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rw = Math.max(1, Math.round(stageEl.clientWidth * dpr));
     const rh = Math.max(1, Math.round(stageEl.clientHeight * dpr));
     if (rw !== cw || rh !== ch) {
       cw = canvasEl.width = rw;
       ch = canvasEl.height = rh;
-      return true;
     }
-    return false;
   }
 
   function strokePts(pts) {
@@ -429,7 +431,6 @@ window.RMArchitecture = (() => {
       size -= 0.5;
       ctx.font = `${weight} ${size}px ${family}`;
     }
-    return size;
   }
 
   function snapStatesToTarget(scene) {
@@ -850,37 +851,63 @@ window.RMArchitecture = (() => {
     ctx.restore();
   }
 
-  function drawOnce() {
-    drawScene(performance.now(), reduceMotion.matches);
-  }
-
-  function stopLoop() {
-    if (frameId) {
-      window.cancelAnimationFrame(frameId);
-      frameId = 0;
-    }
+  function isAnimating() {
+    return isVisible && !reduceMotion.matches;
   }
 
   function tick(now) {
     frameId = 0;
-    if (!isVisible || reduceMotion.matches) return;
-    drawScene(now, false);
-    frameId = window.requestAnimationFrame(tick);
+    needsDraw = false;
+    if (dirtyFonts) {
+      readFonts();
+      dirtyFonts = false;
+    }
+    const live = isAnimating();
+    drawScene(now, !live);
+    if (live) frameId = window.requestAnimationFrame(tick);
+  }
+
+  // Single render-invalidation entry point: live rAF consumes changes on the next frame;
+  // reduced-motion and off-screen states coalesce all invalidations into one static redraw.
+  function invalidate(refreshFonts = false) {
+    if (refreshFonts) dirtyFonts = true;
+    needsDraw = true;
+    if (!canvasEl) return;
+    if (!frameId) {
+      lastNow = performance.now();
+      frameId = window.requestAnimationFrame(tick);
+    }
   }
 
   function syncLoop() {
     if (!canvasEl) return;
-    if (reduceMotion.matches) {
-      stopLoop();
-      drawScene(performance.now(), true);
+    if (isAnimating()) {
+      if (!frameId) {
+        lastNow = performance.now();
+        frameId = window.requestAnimationFrame(tick);
+      }
       return;
     }
-    if (isVisible && !frameId) {
-      lastNow = performance.now();
-      frameId = window.requestAnimationFrame(tick);
-    } else if (!isVisible) {
-      stopLoop();
+    if (frameId && !needsDraw) {
+      window.cancelAnimationFrame(frameId);
+      frameId = 0;
     }
+    if (reduceMotion.matches) invalidate();
+  }
+
+  function onFontsChange() {
+    invalidate(true);
+  }
+
+  function watchPendingFontSheets() {
+    document.querySelectorAll('link[rel="stylesheet"][data-cjk]').forEach((link) => {
+      if (link.sheet || watchedLinks.has(link)) return;
+      watchedLinks.add(link);
+      link.addEventListener('load', () => {
+        invalidate(true);
+        document.fonts?.ready?.then(onFontsChange);
+      }, { once: true });
+    });
   }
 
   function handleLayoutSwitch() {
@@ -892,7 +919,7 @@ window.RMArchitecture = (() => {
     resetLight();
     buildHitTargets();
     snapStatesToTarget(activeScene());
-    drawOnce();
+    invalidate();
   }
 
   function bindGlobalListeners() {
@@ -908,10 +935,10 @@ window.RMArchitecture = (() => {
       const py = ((e.clientY - r.top) / r.height) * s.height;
       const hit = s.nodes.find((n) => Math.abs(px - n.x) <= n.w / 2 && Math.abs(py - n.y) <= n.h / 2);
       const nextHover = hit ? hit.id : null;
-      if (reduceMotion.matches) {
+      if (!isAnimating()) {
         if (nextHover !== hoveredId) {
           hoveredId = nextHover;
-          drawOnce();
+          invalidate();
         }
         return;
       }
@@ -924,9 +951,10 @@ window.RMArchitecture = (() => {
     const handlePointerLeave = (e) => {
       if (e.pointerType === 'touch') return;
       pointerActive = false;
-      const hadHover = hoveredId !== null;
-      hoveredId = null;
-      if (reduceMotion.matches && hadHover) drawOnce();
+      if (hoveredId !== null) {
+        hoveredId = null;
+        invalidate();
+      }
     };
 
     graphEl.addEventListener('pointermove', handlePointerMove);
@@ -944,25 +972,24 @@ window.RMArchitecture = (() => {
     }
 
     if ('ResizeObserver' in window) {
-      resizeObserver = new ResizeObserver(() => {
+      new ResizeObserver(() => {
         handleLayoutSwitch();
-        if (reduceMotion.matches || !frameId) drawOnce();
-      });
-      resizeObserver.observe(graphEl);
+        invalidate();
+      }).observe(graphEl);
     }
 
     mobileMedia.addEventListener('change', handleLayoutSwitch);
     reduceMotion.addEventListener('change', syncLoop);
-    document.fonts?.ready?.then(() => {
-      readFonts();
-      drawOnce();
-    });
+
+    if (document.fonts) {
+      document.fonts.addEventListener?.('loadingdone', onFontsChange);
+      document.fonts.ready.then(onFontsChange);
+    }
   }
 
   function render(lang) {
     currentLang = lang || currentLang;
     words = resolveWords(currentLang);
-    readFonts();
 
     const graph = document.getElementById('networkGraph');
     if (!graph) return;
@@ -982,26 +1009,19 @@ window.RMArchitecture = (() => {
 
     buildHitTargets();
     snapStatesToTarget(activeScene());
-    drawOnce();
-    syncLoop();
-    document.fonts?.ready?.then(() => {
-      readFonts();
-      if (reduceMotion.matches || !frameId) drawOnce();
-    });
+    watchPendingFontSheets();
+    invalidate(true);
   }
 
   function clearInspection() {
     inspectedId = null;
     syncPressed();
-    if (reduceMotion.matches || !frameId) drawOnce();
+    invalidate();
   }
 
   function setFocus(index) {
     focus = Number(index) || 0;
-    if (reduceMotion.matches || !frameId) {
-      snapStatesToTarget(activeScene());
-      drawOnce();
-    }
+    invalidate();
   }
 
   return { render, clearInspection, setFocus };
