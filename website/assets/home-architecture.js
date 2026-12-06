@@ -270,6 +270,7 @@ window.RMArchitecture = (() => {
   let focus = 0;
   let inspectedId = null;
   let hoveredId = null;
+  let focusedId = null;
   let pointerActive = false;
   let isVisible = false;
   let frameId = 0;
@@ -337,6 +338,7 @@ window.RMArchitecture = (() => {
   function buildHitTargets() {
     if (!stageEl) return;
     const s = activeScene();
+    focusedId = null;
     stageEl.setAttribute('aria-label', words.architecture || 'Device architecture');
 
     const oldLayer = stageEl.querySelector('.arch-hit-layer');
@@ -359,6 +361,12 @@ window.RMArchitecture = (() => {
     }).join('');
 
     layer.querySelectorAll('.arch-hit').forEach((btn) => {
+      btn.addEventListener('pointerdown', () => {
+        if (focusedId !== null) {
+          focusedId = null;
+          invalidate();
+        }
+      });
       btn.addEventListener('click', () => {
         const id = btn.dataset.part;
         inspectedId = inspectedId === id ? null : id;
@@ -366,12 +374,16 @@ window.RMArchitecture = (() => {
         invalidate();
       });
       btn.addEventListener('focus', () => {
-        hoveredId = btn.dataset.part;
-        invalidate();
+        const keyboardFocus = document.documentElement.dataset.input !== 'pointer' && btn.matches(':focus-visible');
+        const nextFocus = keyboardFocus ? btn.dataset.part : null;
+        if (focusedId !== nextFocus) {
+          focusedId = nextFocus;
+          invalidate();
+        }
       });
       btn.addEventListener('blur', () => {
-        if (hoveredId === btn.dataset.part) {
-          hoveredId = null;
+        if (focusedId === btn.dataset.part) {
+          focusedId = null;
           invalidate();
         }
       });
@@ -433,11 +445,15 @@ window.RMArchitecture = (() => {
     }
   }
 
+  function isNodeHighlighted(id) {
+    return hoveredId === id || focusedId === id || inspectedId === id;
+  }
+
   function snapStatesToTarget(scene) {
     const topic = TOPICS[focus] || TOPICS[0];
     scene.nodes.forEach((n) => {
       n.lit = topic.nodes.includes(n.id) ? 1 : 0;
-      n.hover = (hoveredId === n.id || inspectedId === n.id) ? 1 : 0;
+      n.hover = isNodeHighlighted(n.id) ? 1 : 0;
     });
     scene.routes.forEach((r) => {
       r.lit = topic.routes.includes(r.id) ? (topic.secondaryRoutes.includes(r.id) ? 0.58 : 1) : 0;
@@ -471,7 +487,7 @@ window.RMArchitecture = (() => {
 
       s.nodes.forEach((n) => {
         const targetLit = topic.nodes.includes(n.id) ? 1 : 0;
-        const targetHover = (hoveredId === n.id || inspectedId === n.id) ? 1 : 0;
+        const targetHover = isNodeHighlighted(n.id) ? 1 : 0;
         n.lit += (targetLit - n.lit) * (1 - Math.exp(-dt * 6));
         n.hover += (targetHover - n.hover) * (1 - Math.exp(-dt * 8));
       });
