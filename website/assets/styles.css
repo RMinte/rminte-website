@@ -2285,7 +2285,7 @@ html:lang(zh) .home-body #engineTitle{word-break:keep-all}
 .home-body .network-scene{position:relative;width:100%;aspect-ratio:740 / 540;user-select:none}
 .home-body .arch-canvas{display:block;width:100%;height:100%;-webkit-mask-image:radial-gradient(ellipse 57% 57% at 50% 50%,#000 60%,rgba(0,0,0,.86) 80%,transparent 100%);mask-image:radial-gradient(ellipse 57% 57% at 50% 50%,#000 60%,rgba(0,0,0,.86) 80%,transparent 100%)}
 .home-body .arch-hit-layer{position:absolute;inset:0;pointer-events:none}
-.home-body .arch-hit{position:absolute;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;pointer-events:auto;appearance:none}
+.home-body .arch-hit{position:absolute;min-width:24px;min-height:24px;padding:0;border:0;border-radius:4px;background:transparent;transform:translate(-50%,-50%);cursor:pointer;pointer-events:auto;appearance:none}
 .home-body .arch-hit:focus-visible{outline:2px solid var(--focus-ring);outline-offset:4px}
 @media(max-width:1000px){
   .home-body .system-experience{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:30px}

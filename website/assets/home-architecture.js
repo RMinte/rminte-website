@@ -335,7 +335,6 @@ window.RMArchitecture = (() => {
   function buildHitTargets() {
     if (!stageEl) return;
     const s = activeScene();
-    stageEl.style.aspectRatio = `${s.width} / ${s.height}`;
     stageEl.setAttribute('aria-label', words.architecture || 'Device architecture');
 
     const oldLayer = stageEl.querySelector('.arch-hit-layer');
@@ -349,12 +348,12 @@ window.RMArchitecture = (() => {
       const labelCore = n.code + (sub && sub !== n.code ? ` · ${sub}` : '');
       const fullPart = owner ? `${labelCore} · ${owner}` : labelCore;
       const aria = escapeHtml((words.inspect || '{part}').replace('{part}', fullPart));
-      const left = ((n.x - n.w / 2) / s.width) * 100;
-      const top = ((n.y - n.h / 2) / s.height) * 100;
+      const cx = (n.x / s.width) * 100;
+      const cy = (n.y / s.height) * 100;
       const width = (n.w / s.width) * 100;
       const height = (n.h / s.height) * 100;
       const pressed = inspectedId === n.id ? 'true' : 'false';
-      return `<button type="button" class="arch-hit" data-part="${n.id}" aria-label="${aria}" aria-pressed="${pressed}" style="left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${width.toFixed(3)}%;height:${height.toFixed(3)}%"></button>`;
+      return `<button type="button" class="arch-hit" data-part="${n.id}" aria-label="${aria}" aria-pressed="${pressed}" style="left:${cx.toFixed(3)}%;top:${cy.toFixed(3)}%;width:${width.toFixed(3)}%;height:${height.toFixed(3)}%"></button>`;
     }).join('');
 
     layer.querySelectorAll('.arch-hit').forEach((btn) => {
@@ -362,15 +361,15 @@ window.RMArchitecture = (() => {
         const id = btn.dataset.part;
         inspectedId = inspectedId === id ? null : id;
         syncPressed();
-        if (reduceMotion.matches) drawOnce();
+        if (reduceMotion.matches || !frameId) drawOnce();
       });
       btn.addEventListener('focus', () => {
         hoveredId = btn.dataset.part;
-        if (reduceMotion.matches) drawOnce();
+        if (reduceMotion.matches || !frameId) drawOnce();
       });
       btn.addEventListener('blur', () => {
         if (hoveredId === btn.dataset.part) hoveredId = null;
-        if (reduceMotion.matches) drawOnce();
+        if (reduceMotion.matches || !frameId) drawOnce();
       });
     });
 
@@ -445,7 +444,7 @@ window.RMArchitecture = (() => {
   }
 
   function drawScene(now, staticFrame) {
-    if (!ctx || !stageEl || !stageEl.clientWidth) return;
+    if (!ctx || !stageEl || !stageEl.clientWidth || !stageEl.clientHeight) return;
     resizeCanvas();
     const s = activeScene();
     const W = s.width;
@@ -901,20 +900,33 @@ window.RMArchitecture = (() => {
     listenersBound = true;
 
     const handlePointerMove = (e) => {
-      if (reduceMotion.matches || !stageEl) return;
+      if (e.pointerType === 'touch' || !stageEl) return;
       const r = stageEl.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const s = activeScene();
-      tx = ((e.clientX - r.left) / r.width) * s.width;
-      ty = ((e.clientY - r.top) / r.height) * s.height;
+      const px = ((e.clientX - r.left) / r.width) * s.width;
+      const py = ((e.clientY - r.top) / r.height) * s.height;
+      const hit = s.nodes.find((n) => Math.abs(px - n.x) <= n.w / 2 && Math.abs(py - n.y) <= n.h / 2);
+      const nextHover = hit ? hit.id : null;
+      if (reduceMotion.matches) {
+        if (nextHover !== hoveredId) {
+          hoveredId = nextHover;
+          drawOnce();
+        }
+        return;
+      }
+      tx = px;
+      ty = py;
       pointerActive = true;
-      const hit = s.nodes.find((n) => Math.abs(tx - n.x) <= n.w / 2 && Math.abs(ty - n.y) <= n.h / 2);
-      hoveredId = hit ? hit.id : null;
+      hoveredId = nextHover;
     };
 
-    const handlePointerLeave = () => {
+    const handlePointerLeave = (e) => {
+      if (e.pointerType === 'touch') return;
       pointerActive = false;
+      const hadHover = hoveredId !== null;
       hoveredId = null;
+      if (reduceMotion.matches && hadHover) drawOnce();
     };
 
     graphEl.addEventListener('pointermove', handlePointerMove);
