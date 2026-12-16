@@ -1,4 +1,4 @@
-import {setupFeedback} from './open-day-feedback.mjs?v=feedback-1';
+import {setupFeedback} from './open-day-feedback.mjs?v=privacy-1';
 import { setupDealerLibrary } from './dealer-admin.mjs?v=library-2';
 import { setupOpenDayAdmin } from './open-day-admin.mjs?v=open-day-20261208';
 import {enhancePasswords} from '../assets/password-field.mjs';

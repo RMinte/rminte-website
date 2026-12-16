@@ -33,7 +33,8 @@ export const surveyCopy = {
         "品牌动态、新品与团队招聘"
       ]
     ],
-    "consent": "我同意接收 RMinte 的邮件订阅（可随时退订）。",
+    "notice": "邮箱用于跟进你的反馈。答卷和邮箱自提交之日起保存 12 个月。选择感兴趣的话题不会自动订阅邮件。",
+    "consent": "我愿意通过邮件接收 RMinte 的活动通知和产品动态，可随时退订。",
     "submit": "提交",
     "thanks": "感谢来到现场。",
     "errors": [
@@ -83,7 +84,8 @@ export const surveyCopy = {
         "RMinte news, product launches and job openings"
       ]
     ],
-    "consent": "I’d like to receive emails from RMinte. I can unsubscribe at any time.",
+    "notice": "We use your email to follow up on your feedback. We keep your answers and email address for 12 months after submission. Choosing topics does not sign you up for emails.",
+    "consent": "I’d like to receive event announcements and product updates from RMinte by email. I can unsubscribe at any time.",
     "submit": "Submit",
     "thanks": "Thank you for joining us.",
     "errors": [

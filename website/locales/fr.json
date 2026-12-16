@@ -897,8 +897,10 @@
   "This survey has closed.": "Ce questionnaire est clos.",
   "This survey isn’t open yet.": "Ce questionnaire n’est pas encore ouvert.",
   "Back to Open Day": "Retour à la journée portes ouvertes",
-  "I’d like to receive emails from RMinte. I can unsubscribe at any time.": "Je souhaite recevoir les e-mails de RMinte. Je peux me désabonner à tout moment.",
   "The survey couldn’t load. Refresh the page to try again.": "Impossible de charger le questionnaire. Actualisez la page pour réessayer.",
   "Submitting…": "Envoi en cours…",
-  "We couldn’t submit your response. Please try again later.": "L’envoi de vos réponses a échoué. Veuillez réessayer plus tard."
+  "We couldn’t submit your response. Please try again later.": "L’envoi de vos réponses a échoué. Veuillez réessayer plus tard.",
+  "I’d like to receive event announcements and product updates from RMinte by email. I can unsubscribe at any time.": "Je souhaite recevoir par e-mail des informations sur les événements et les nouveaux produits de RMinte. Je peux me désabonner à tout moment.",
+  "We use your email to follow up on your feedback. We keep your answers and email address for 12 months after submission. Choosing topics does not sign you up for emails.": "Votre adresse e-mail nous permet de donner suite à vos remarques. Nous la conservons avec vos réponses pendant 12 mois à compter de l’envoi du questionnaire. Le choix des sujets ne vous abonne pas à nos e-mails.",
+  "Privacy Policy": "Politique de confidentialité"
 }

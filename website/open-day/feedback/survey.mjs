@@ -1,4 +1,4 @@
-import { surveyCopy } from './copy.mjs?v=feedback-1';
+import { surveyCopy } from './copy.mjs?v=privacy-1';
 import { validEmail } from './fields.mjs?v=feedback-1';
 
 const { mount, watchSchedule, writeMarkedText } = window.RM_OPEN_DAY_PAGE;
@@ -90,6 +90,17 @@ mount(lang => {
   });
   $('#email-title').textContent = copy.email;
   email.placeholder = copy.placeholder;
+  const notice = $('#feedback-notice');
+  notice.textContent = copy.notice;
+  const policy = $('[data-footer-text="privacy"]');
+  if (policy) {
+    const link = document.createElement('a');
+    link.href = `/privacy/?lang=${lang}#open-day`;
+    link.textContent = RM_I18N.text({ zh: RM_SOFT.ui.zh.privacy, en: RM_SOFT.ui.en.privacy }, lang);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    notice.append(' ', link);
+  }
   writeMarkedText($('#agreement'), copy.consent);
   $('#save-error').textContent = copy.failed;
   form.querySelectorAll('[data-msg]:not([hidden])').forEach(el => error(el, Number(el.dataset.msg)));

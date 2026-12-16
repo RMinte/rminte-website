@@ -27,6 +27,8 @@ body.survey { background:var(--n-2); }
 #survey .cs-field { margin:0; }
 #email { margin-top:16px; font-size:16px; background:var(--n-3); height:52px; border-radius:6px; color:var(--text-1); }
 #email::placeholder { color:var(--text-3); }
+#feedback-notice { margin:12px 0 0; font-size:14px; line-height:1.7; color:var(--text-2); }
+#feedback-notice a { color:var(--text-1); text-decoration:underline; text-underline-offset:3px; }
 .opt { margin:22px 0 36px; line-height:1.8; font-size:14px; }
 .opt label { cursor:pointer; }
 #result a { display:inline-block; min-height:24px; color:var(--text-1); text-decoration:underline; text-decoration-color:var(--text-3); text-underline-offset:4px; }

@@ -897,8 +897,10 @@
   "This survey has closed.": "설문이 종료되었습니다.",
   "This survey isn’t open yet.": "아직 설문이 시작되지 않았습니다.",
   "Back to Open Day": "기술 오픈 데이로 돌아가기",
-  "I’d like to receive emails from RMinte. I can unsubscribe at any time.": "RMinte의 이메일을 받아보겠습니다. 언제든지 구독을 취소할 수 있습니다.",
   "The survey couldn’t load. Refresh the page to try again.": "설문을 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
   "Submitting…": "제출 중…",
-  "We couldn’t submit your response. Please try again later.": "제출하지 못했습니다. 잠시 후 다시 시도해 주세요."
+  "We couldn’t submit your response. Please try again later.": "제출하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  "I’d like to receive event announcements and product updates from RMinte by email. I can unsubscribe at any time.": "RMinte의 행사 안내 및 제품 소식 이메일 수신에 동의합니다. 언제든지 구독을 취소할 수 있습니다.",
+  "We use your email to follow up on your feedback. We keep your answers and email address for 12 months after submission. Choosing topics does not sign you up for emails.": "이메일 주소는 답변 내용과 관련해 개별적으로 연락할 때 사용합니다. 답변과 이메일 주소는 제출일로부터 12개월간 보관합니다. 관심 주제를 선택해도 이메일 구독이 자동으로 신청되지는 않습니다.",
+  "Privacy Policy": "개인정보 처리방침"
 }

@@ -1,4 +1,4 @@
-import { surveyCopy } from '../open-day/feedback/copy.mjs?v=feedback-1';
+import { surveyCopy } from '../open-day/feedback/copy.mjs?v=privacy-1';
 
 const questions = surveyCopy.zh.questions;
 const endpoint = '/api/admin/open-day/feedback';
@@ -26,7 +26,7 @@ function item(row) {
   const stamp = node('time', time.slice(0, 16));
   stamp.dateTime = new Date(row.createdAt).toISOString();
   summary.append(stamp, node('span', email, 'email'),
-    node('span', status, row.subscribed ? 'status subscribed' : 'status'));
+    node('span', '提交时' + status, row.subscribed ? 'status subscribed' : 'status'));
   const dl = document.createElement('dl');
   questions.forEach(([title], i) => dl.append(node('dt', title), node('dd', answers[i])));
   details.append(summary, dl);
@@ -89,7 +89,7 @@ export function setupFeedback({ api, report }) {
   download.onclick = async () => {
     const current = generation;
     download.disabled = true;
-    const parts = ['\uFEFF', csvLine(['开放日日期', '提交时间', ...questions.map(q => q[0]), '电子邮箱', '订阅状态'])];
+    const parts = ['\uFEFF', csvLine(['开放日日期', '提交时间', ...questions.map(q => q[0]), '电子邮箱', '提交时是否订阅'])];
     try {
       let before = null;
       do {

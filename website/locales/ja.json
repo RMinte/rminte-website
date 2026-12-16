@@ -897,8 +897,10 @@
   "This survey has closed.": "アンケートの受付は終了しました。",
   "This survey isn’t open yet.": "アンケートの受付はまだ始まっていません。",
   "Back to Open Day": "技術オープンデーに戻る",
-  "I’d like to receive emails from RMinte. I can unsubscribe at any time.": "RMinte からのメール配信を希望します。配信はいつでも停止できます。",
   "The survey couldn’t load. Refresh the page to try again.": "アンケートを読み込めませんでした。ページを再読み込みしてください。",
   "Submitting…": "送信中…",
-  "We couldn’t submit your response. Please try again later.": "送信できませんでした。しばらくしてからもう一度お試しください。"
+  "We couldn’t submit your response. Please try again later.": "送信できませんでした。しばらくしてからもう一度お試しください。",
+  "I’d like to receive event announcements and product updates from RMinte by email. I can unsubscribe at any time.": "RMinte のイベントや製品に関するお知らせをメールで受け取ります。配信はいつでも停止できます。",
+  "We use your email to follow up on your feedback. We keep your answers and email address for 12 months after submission. Choosing topics does not sign you up for emails.": "回答内容について個別にご連絡するためにメールアドレスを使用します。回答とメールアドレスは送信日から12か月間保管します。関心のある項目を選んでも、メール配信には登録されません。",
+  "Privacy Policy": "プライバシーポリシー"
 }
