@@ -315,6 +315,25 @@ test("Beijing feedback window is independent of the next public event; no late r
   assert.deepEqual(rows[1], { ...data, id: 1, createdAt: at(15) });
 });
 
+test("Feedback rejects malformed email addresses before writing and accepts tagged addresses", async t => {
+  const fx = createRealD1Fixture();
+  t.after(fx.close);
+  const { env, admin } = fx;
+  const { session } = await createOpenDaySession(env, admin, event);
+  const submit = email => submitFeedback(env, { ...answer, sessionId: session.id, email }, at(16));
+  for (const email of [
+    "visitor@example.org,com", "visitor@example..org", "visitor@-example.org",
+    "visitor@example-.org", "visitor@ex_ample.org", "visitor@@example.org",
+    ".visitor@example.org", "visitor..name@example.org", "a,b@example.org",
+  ]) {
+    await assert.rejects(submit(email), { status: 422, code: "INVALID_FEEDBACK" }, email);
+  }
+  const valid = ["first.last+demo@events.example.org", "o'brien@rm-01.example", "访客@示例.公司"];
+  for (const email of valid) await submit(email);
+  const { rows } = await listFeedback(env, new URLSearchParams());
+  assert.deepEqual(rows.map(row => row.email), valid.reverse());
+});
+
 test("Only complete fixed-choice responses are saved; paging and export preserve all rows", async t => {
   const fx = createRealD1Fixture();
   t.after(fx.close);

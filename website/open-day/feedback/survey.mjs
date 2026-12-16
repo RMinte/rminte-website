@@ -1,5 +1,5 @@
 import { surveyCopy } from './copy.mjs?v=privacy-1';
-import { validEmail } from './fields.mjs?v=feedback-1';
+import { validEmail } from './fields.mjs?v=feedback-2';
 
 const { mount, watchSchedule, writeMarkedText } = window.RM_OPEN_DAY_PAGE;
 const $ = selector => document.querySelector(selector);
@@ -62,7 +62,7 @@ function render() {
     $('#city').textContent = place === 'Chengdu' || place === '成都' ? copy.city : place;
   }
   button.textContent = pending ? copy.sending : copy.submit;
-  button.disabled = pending;
+  for (const control of form.elements) control.disabled = pending;
 }
 
 function changeState(next) {
