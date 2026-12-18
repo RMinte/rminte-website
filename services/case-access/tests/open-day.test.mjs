@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import {
@@ -10,6 +11,9 @@ import {
   getCurrentOpenDay,
   submitFeedback,
   listFeedback,
+  submitTopic,
+  listTopics,
+  deleteTopic,
   listOpenDaySessions,
   createOpenDaySession,
   updateOpenDaySession,
@@ -24,6 +28,7 @@ function createRealD1Fixture() {
   sqlite.exec(readFileSync(new URL("../migrations/0009_open_day_sessions.sql", import.meta.url), "utf8"));
 
   sqlite.exec(readFileSync(new URL("../migrations/0010_open_day_feedback.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../migrations/0011_open_day_topics.sql", import.meta.url), "utf8"));
 
   const nowSec = Math.floor(Date.now() / 1000);
   sqlite
@@ -73,7 +78,7 @@ function createRealD1Fixture() {
 
   return {
     sqlite,
-    env: { CASE_DB },
+    env: { CASE_DB, CASE_SECRET: randomBytes(32).toString("base64") },
     admin: { id: "admin-1", session_hash: "tok-hash" },
     close: () => sqlite.close(),
   };
@@ -356,4 +361,198 @@ test("Only complete fixed-choice responses are saved; paging and export preserve
   assert.equal(second.rows.length, 1);
   assert.equal(second.next, null);
   assert.deepEqual((await read({ export: "1" })).rows, [...first.rows, ...second.rows]);
+});
+
+test("Anonymous topic submission: 1st free, 2nd triggers HMAC challenge, honeypot drops, admin lists & deletes", async t => {
+  const fx = createRealD1Fixture();
+  t.after(fx.close);
+  const { env, admin } = fx;
+  const req = (ip = "203.0.113.10") => ({ headers: new Headers({ "CF-Connecting-IP": ip }) });
+  const nowMs = Date.UTC(2026, 11, 18, 12, 0, 0);
+
+  // Invalid lengths rejected
+  await assert.rejects(submitTopic(env, req(), { topic: "a" }, nowMs), { status: 422, code: "INVALID_TOPIC" });
+  await assert.rejects(submitTopic(env, req(), { topic: "x".repeat(241) }, nowMs), { status: 422, code: "INVALID_TOPIC" });
+
+  // Honeypot silently succeeds without writing
+  const honey = await submitTopic(env, req(), { topic: "正常话题内容", website: "https://spam.example" }, nowMs);
+  assert.equal(honey.status, 201);
+  assert.equal((await listTopics(env, new URLSearchParams())).rows.length, 0);
+
+  // 1st real submission from IP succeeds with zero friction
+  const first = await submitTopic(env, req(), { topic: "想听 TianshanOS 的本地多卡调度" }, nowMs);
+  assert.equal(first.status, 201);
+  assert.equal((await listTopics(env, new URLSearchParams())).rows.length, 1);
+
+  // 2nd submission from same IP without challenge -> 403 CHALLENGE_REQUIRED with math prompt
+  const needChal = await submitTopic(env, req(), { topic: "想了解 RM-01 的量化吞吐" }, nowMs + 1000);
+  assert.equal(needChal.status, 403);
+  assert.equal(needChal.body.code, "CHALLENGE_REQUIRED");
+  assert.match(needChal.body.challenge.prompt, /^\d+ \+ \d+ =$/);
+
+  // Wrong answer -> 422 INVALID_CHALLENGE with refreshed challenge
+  const wrong = await submitTopic(env, req(), {
+    topic: "想了解 RM-01 的量化吞吐",
+    challengeToken: needChal.body.challenge.token,
+    challengeAnswer: "99",
+  }, nowMs + 2000);
+  assert.equal(wrong.status, 422);
+  assert.equal(wrong.body.code, "INVALID_CHALLENGE");
+
+  // Solve refreshed challenge -> 201
+  const [, a, b] = wrong.body.challenge.prompt.match(/^(\d+) \+ (\d+) =$/);
+  // Empty string answer is rejected (must not coerce "" to 0)
+  const emptyAns = await submitTopic(env, req(), {
+    topic: "想了解 RM-01 的量化吞吐",
+    challengeToken: wrong.body.challenge.token,
+    challengeAnswer: "",
+  }, nowMs + 2500);
+  assert.equal(emptyAns.status, 422);
+  assert.equal(emptyAns.body.code, "INVALID_CHALLENGE");
+
+  // Challenge token issued to IP A cannot be used by IP B
+  const [, a2, b2] = emptyAns.body.challenge.prompt.match(/^(\d+) \+ (\d+) =$/);
+  await submitTopic(env, req("198.51.100.2"), { topic: "另一 IP 的第一条话题" }, nowMs + 2600);
+  const crossIp = await submitTopic(env, req("198.51.100.2"), {
+    topic: "尝试复用别 IP 的令牌",
+    challengeToken: emptyAns.body.challenge.token,
+    challengeAnswer: Number(a2) + Number(b2),
+  }, nowMs + 2700);
+  assert.equal(crossIp.status, 422);
+  assert.equal(crossIp.body.code, "INVALID_CHALLENGE");
+
+  // Original IP solves its own refreshed challenge -> 201
+  const solved = await submitTopic(env, req(), {
+    topic: "想了解 RM-01 的量化吞吐",
+    challengeToken: emptyAns.body.challenge.token,
+    challengeAnswer: Number(a2) + Number(b2),
+  }, nowMs + 3000);
+  assert.equal(solved.status, 201);
+
+  // Replaying the same challenge token is rejected
+  const replay = await submitTopic(env, req(), {
+    topic: "第三条不同话题",
+    challengeToken: emptyAns.body.challenge.token,
+    challengeAnswer: Number(a2) + Number(b2),
+  }, nowMs + 4000);
+  assert.equal(replay.status, 422);
+  assert.equal(replay.body.code, "INVALID_CHALLENGE");
+
+  // Parallel burst from a fresh IP: at most 1 succeeds without challenge
+  const burstResults = await Promise.all([
+    submitTopic(env, req("198.51.100.99"), { topic: "并发话题一" }, nowMs + 5000),
+    submitTopic(env, req("198.51.100.99"), { topic: "并发话题二" }, nowMs + 5000),
+    submitTopic(env, req("198.51.100.99"), { topic: "并发话题三" }, nowMs + 5000),
+  ]);
+  assert.equal(burstResults.filter((r) => r.status === 201).length, 1);
+  assert.equal(burstResults.filter((r) => r.status === 403 && r.body.code === "CHALLENGE_REQUIRED").length, 2);
+
+  // Admin list & delete (with audit + revoked admin rejection)
+  const listed = await listTopics(env, new URLSearchParams());
+  assert.equal(listed.rows.length, 4);
+  assert.ok(listed.rows.some((r) => r.topic === "想了解 RM-01 的量化吞吐"));
+  assert.ok(listed.rows.some((r) => r.topic === "想听 TianshanOS 的本地多卡调度"));
+
+  await assert.rejects(
+    deleteTopic(env, { id: "admin-1", session_hash: "bad" }, listed.rows[0].id),
+    { status: 409 },
+  );
+  const del = await deleteTopic(env, admin, listed.rows[0].id);
+  assert.equal(del.ok, true);
+  assert.equal((await listTopics(env, new URLSearchParams())).rows.length, 3);
+
+  const audit = fx.sqlite.prepare("SELECT action FROM permission_events WHERE action='open_day_topic_deleted'").all();
+  assert.equal(audit.length, 1);
+});
+
+test("Topic retries after challenge or transient batch failure persist, and AUTOINCREMENT prevents stale-ID deletion", async t => {
+  const fx = createRealD1Fixture();
+  t.after(fx.close);
+  const { env, admin } = fx;
+  const req = (ip) => ({ headers: new Headers({ "CF-Connecting-IP": ip }) });
+  const nowMs = Date.UTC(2026, 11, 18, 13, 0, 0);
+
+  // 1. 5-way concurrent burst: 1 succeeds, 4 get 403 without burning hourly quota; solving challenge on a 403 succeeds
+  const burst = await Promise.all([
+    submitTopic(env, req("198.51.100.10"), { topic: "首发话题甲" }, nowMs),
+    submitTopic(env, req("198.51.100.10"), { topic: "并发被拦话题乙" }, nowMs),
+    submitTopic(env, req("198.51.100.10"), { topic: "并发被拦话题丙" }, nowMs),
+    submitTopic(env, req("198.51.100.10"), { topic: "并发被拦话题丁" }, nowMs),
+    submitTopic(env, req("198.51.100.10"), { topic: "并发被拦话题戊" }, nowMs),
+  ]);
+  assert.equal(burst.filter((r) => r.status === 201).length, 1);
+  assert.equal(burst.filter((r) => r.status === 403).length, 4);
+  const challenged = burst.find((r) => r.status === 403);
+  const [, a, b] = challenged.body.challenge.prompt.match(/^(\d+) \+ (\d+) =$/);
+  const retry = await submitTopic(env, req("198.51.100.10"), {
+    topic: "并发被拦话题乙",
+    challengeToken: challenged.body.challenge.token,
+    challengeAnswer: Number(a) + Number(b),
+  }, nowMs + 1000);
+  assert.equal(retry.status, 201);
+  const afterBurst = (await listTopics(env, new URLSearchParams())).rows.map((r) => r.topic);
+  assert.ok(afterBurst.includes("并发被拦话题乙"), "retried topic after 5-way burst 403 must not hit 429 and must persist");
+
+  // 2. 5 consecutive transient D1 batch failures must NOT burn quota or poison dedup
+  const origBatch = env.CASE_DB.batch;
+  let remainingFailures = 5;
+  env.CASE_DB.batch = async (stmts) => {
+    if (remainingFailures > 0) {
+      remainingFailures--;
+      throw new Error("transient D1 failure");
+    }
+    return origBatch(stmts);
+  };
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(
+      submitTopic(env, req("198.51.100.20"), { topic: "瞬时失败后重试的话题" }, nowMs + 2000 + i),
+      /transient D1 failure/,
+    );
+  }
+  const recovered = await submitTopic(env, req("198.51.100.20"), { topic: "瞬时失败后重试的话题" }, nowMs + 3000);
+  assert.equal(recovered.status, 201);
+  const afterRetry = (await listTopics(env, new URLSearchParams())).rows.map((r) => r.topic);
+  assert.ok(afterRetry.includes("瞬时失败后重试的话题"), "first retry after 5 transient D1 failures must persist directly");
+
+  // 3. AUTOINCREMENT prevents stale delete of deleted max ID from deleting a newer topic
+  const latestBefore = (await listTopics(env, new URLSearchParams())).rows[0];
+  await deleteTopic(env, admin, latestBefore.id);
+  await submitTopic(env, req("198.51.100.30"), { topic: "删除后新到的无辜话题" }, nowMs + 5000);
+  const newest = (await listTopics(env, new URLSearchParams())).rows[0];
+  assert.ok(newest.id > latestBefore.id, "AUTOINCREMENT must not reuse deleted max ID");
+  await assert.rejects(deleteTopic(env, admin, latestBefore.id), { status: 404 });
+  assert.equal((await listTopics(env, new URLSearchParams())).rows[0].topic, "删除后新到的无辜话题");
+});
+
+test("Saved topic retries receive success before the challenge and hourly quota checks", async t => {
+  const fx = createRealD1Fixture();
+  t.after(fx.close);
+  const request = { headers: new Headers({ "CF-Connecting-IP": "203.0.113.11" }) };
+  const nowMs = Date.UTC(2026, 11, 18, 14, 0, 0);
+  const submit = (body, elapsedMs = 0) => submitTopic(fx.env, request, body, nowMs + elapsedMs);
+  const accepted = { status: 201, body: { ok: true } };
+
+  assert.deepEqual(await submit({ topic: "First topic" }), accepted);
+  for (let n = 2; n <= 5; n++) {
+    const topic = `Topic number ${n}`;
+    const required = await submit({ topic });
+    assert.equal(required.body.code, "CHALLENGE_REQUIRED");
+    const [, a, b] = required.body.challenge.prompt.match(/^(\d+) \+ (\d+) =$/);
+    const body = {
+      topic,
+      challengeToken: required.body.challenge.token,
+      challengeAnswer: Number(a) + Number(b),
+    };
+    assert.deepEqual(await submit(body), accepted);
+    if (n === 2 || n === 5) assert.deepEqual(await submit(body, 1000), accepted);
+  }
+
+  assert.deepEqual(await submit({ topic: "  topic   number 5 " }, 1000), accepted);
+  const rateLimited = { status: 429, code: "RATE_LIMITED" };
+  await assert.rejects(submit({ topic: "New topic at quota" }, 1000), rateLimited);
+  await assert.rejects(submit({ topic: "Topic number 5" }, 600_000), rateLimited);
+  const { rows } = await listTopics(fx.env, new URLSearchParams());
+  assert.deepEqual(rows.map(row => row.topic), [
+    "Topic number 5", "Topic number 4", "Topic number 3", "Topic number 2", "First topic",
+  ]);
 });
