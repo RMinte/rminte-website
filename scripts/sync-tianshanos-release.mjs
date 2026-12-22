@@ -22,5 +22,5 @@ const bucket = {
     if (result.status !== 0) throw new Error(`R2 upload failed: ${key}`);
   }
 };
-try { console.log(JSON.stringify(await syncRelease(bucket))); }
+try { console.log(JSON.stringify(await syncRelease(bucket, fetch, process.env.GITHUB_TOKEN))); }
 finally { await rm(directory, { recursive: true, force: true }); }

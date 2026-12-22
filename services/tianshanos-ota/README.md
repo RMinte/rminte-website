@@ -4,6 +4,10 @@ GitHub `RMinte/TianshanOS` latest stable Release is the approved OTA source. Dra
 
 Cloudflare runs synchronization every Monday at 00:00 UTC (08:00 Asia/Shanghai), once every seven days. New releases can therefore take up to seven days to reach OTA and the download center. No device flashing is initiated by this service.
 
+The scheduled handler requires a fine-grained GitHub token with public read-only access. Rotate it before expiry using `npx wrangler secret put GITHUB_TOKEN --config services/tianshanos-ota/wrangler.jsonc` from the repository root. The local sync script accepts an optional `GITHUB_TOKEN` environment variable. Only the latest-release API request uses it. Asset downloads and public routes receive no token.
+
+Network errors and HTTP 5xx responses without Retry-After get two retries after 1 and 2 seconds. Check the Worker logs for HTTP status, GitHub request ID and rate-limit headers. For 401 rotate the secret, and for rate limits wait until the indicated reset before retrying manually.
+
 Both files are downloaded, checked and stored under a snapshot-specific R2 prefix. Its immutable manifest is written before `firmware/tianshanos/current.json` is replaced. A failed synchronization retains the previous current release; the next weekly run retries. Worker observability records successful changes and synchronization failures.
 
 The OTA page, `/version`, `/info`, `/firmware` and `/www` read the same current record. Existing device endpoints and version-response fields are retained. `/release` exposes the record to the download center, which updates its version, sizes, release-notes URL and both download links. The two links include the same `?release=<snapshot>` so an open page continues downloading its matched pair even after a new version is promoted. Unpinned current downloads use `Cache-Control: no-store`; pinned downloads are immutable.
