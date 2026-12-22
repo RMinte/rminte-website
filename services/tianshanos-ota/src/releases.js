@@ -28,10 +28,38 @@ export function firmwareInfo(bytes) {
   };
 }
 
-export async function syncRelease(bucket, fetcher = fetch) {
-  const response = await fetcher(GITHUB, { headers: { 'User-Agent': 'RMinte-OTA', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error(`GitHub release lookup: ${response.status}`);
-  const release = await response.json();
+async function latestRelease(fetcher, token) {
+  const headers = {
+    'User-Agent': 'RMinte-OTA', Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  for (let attempt = 1; ; attempt++) {
+    let response;
+    try {
+      // Never forward the bearer token to a redirect or an asset host.
+      response = await fetcher(GITHUB, { headers, redirect: 'error', signal: AbortSignal.timeout(20000) });
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      console.warn('GitHub release lookup failed', { attempt, error: error.name });
+    }
+    if (response) {
+      if (response.ok) return response.json();
+      const { status, headers } = response;
+      const retryAfter = headers.get('retry-after');
+      console.warn('GitHub release lookup failed', {
+        attempt, status, retryAfter, remaining: headers.get('x-ratelimit-remaining'),
+        reset: headers.get('x-ratelimit-reset'), requestId: headers.get('x-github-request-id')
+      });
+      await response.body?.cancel();
+      if (attempt >= 3 || status < 500 || retryAfter) throw new Error(`GitHub release lookup: ${status}`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+  }
+}
+
+export async function syncRelease(bucket, fetcher = fetch, token) {
+  const release = await latestRelease(fetcher, token);
   if (release.draft || release.prerelease || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) throw new Error('Expected a stable TianShanOS release');
   const assets = [FIRMWARE_FILENAME, 'www.bin'].map(name => {
     const matches = release.assets.filter(item => item.name.toLowerCase() === name.toLowerCase() && item.state === 'uploaded');

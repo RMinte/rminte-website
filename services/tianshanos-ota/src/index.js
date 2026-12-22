@@ -87,7 +87,8 @@ async function serveObject(request, env, file, pinned) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(syncRelease(env.DOWNLOADS).then(result => console.log(JSON.stringify(result))));
+    if (!env.GITHUB_TOKEN) throw new Error('Missing OTA Worker secret GITHUB_TOKEN');
+    ctx.waitUntil(syncRelease(env.DOWNLOADS, fetch, env.GITHUB_TOKEN).then(result => console.log(JSON.stringify(result))));
   },
   async fetch(request, env) {
     const url = new URL(request.url);

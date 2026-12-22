@@ -98,7 +98,19 @@ test('release notes follow the page snapshot after the current release changes',
 
 test('device aliases, HEAD, range and scheduled handler retain their contracts',async()=>{
  const f=await fixture();const original=globalThis.fetch;let task;
- try{globalThis.fetch=f.fetcher;await worker.scheduled({}, {DOWNLOADS:f.bucket},{waitUntil(p){task=p;}});await task;}finally{globalThis.fetch=original;}
+ try {
+   const calls = [];
+   globalThis.fetch = async (url, options) => {
+     calls.push([url, options.redirect, new Headers(options.headers).get('authorization')]);
+     return f.fetcher(url);
+   };
+   await worker.scheduled({}, {DOWNLOADS:f.bucket, GITHUB_TOKEN:'test-only'}, {waitUntil(p){task=p;}});
+   await task;
+   assert.deepEqual(calls, [
+     ['https://api.github.com/repos/RMinte/TianshanOS/releases/latest', 'error', 'Bearer test-only'],
+     ['https://files/0', undefined, null], ['https://files/1', undefined, null]
+   ]);
+ } finally { globalThis.fetch=original; }
  for(const path of ['/info','/version'])assert.equal((await(await worker.fetch(new Request('https://ota'+path),{DOWNLOADS:f.bucket})).json()).version,'0.6.0+build');
  for(const path of ['/firmware','/firmware.bin','/TianshanOS.bin','/TianShanOS.bin','/www','/www.bin']){
   const response=await worker.fetch(new Request('https://ota'+path,{method:'HEAD'}),{DOWNLOADS:f.bucket});assert.equal(response.status,200);assert.ok(Number(response.headers.get('content-length'))>0);assert.equal(await response.text(),'');
@@ -124,5 +136,51 @@ test('existing snapshots keep their stored firmware key and use the public downl
     assert.equal(result.status, 200);
     assert.equal(result.headers.get('content-disposition'), 'attachment; filename="TianshanOS.bin"');
     assert.deepEqual(await result.arrayBuffer(), f.objects.get(current.firmware.key));
+  }
+});
+
+test('scheduled sync rejects missing credentials before starting work', async () => {
+  await assert.rejects(worker.scheduled({}, {}, {}), /Missing OTA Worker secret GITHUB_TOKEN/);
+});
+
+test('transient lookup failures retry with authentication before any writes', async t => {
+  const f = await fixture();
+  const warn = t.mock.method(console, 'warn', () => {});
+  let attempts = 0;
+  await syncRelease(f.bucket, async (url, options) => {
+    if (url.includes('api.github.com')) {
+      assert.equal(options.headers.Authorization, 'Bearer test-only');
+      assert.deepEqual(f.writes, []);
+      attempts++;
+      if (attempts === 1) throw new TypeError('network unavailable');
+      if (attempts === 2) return new Response(null, {status: 503});
+    }
+    return f.fetcher(url);
+  }, 'test-only');
+  assert.equal(attempts, 3);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.equal(f.writes.at(-1), CURRENT_KEY);
+});
+
+test('failed lookups log diagnostics without credentials or anonymous fallback', async t => {
+  const f = await fixture();
+  await syncRelease(f.bucket, f.fetcher);
+  const previous = f.objects.get(CURRENT_KEY);
+  const warn = t.mock.method(console, 'warn', () => {});
+  for (const status of [401, 403, 429, 503]) {
+    let attempts = 0;
+    await assert.rejects(syncRelease(f.bucket, async () => {
+      attempts++;
+      return new Response('private response', {status, headers: {
+        'retry-after': '60', 'x-ratelimit-remaining': '0', 'x-github-request-id': 'example'
+      }});
+    }, 'test-only'), new RegExp('GitHub release lookup: ' + status));
+    assert.equal(attempts, 1);
+    const args = warn.mock.calls.at(-1).arguments;
+    assert.equal(args[1].status, status);
+    assert.equal(args[1].remaining, '0');
+    assert.equal(args[1].requestId, 'example');
+    assert.doesNotMatch(JSON.stringify(args), /test-only|private response/);
+    assert.equal(f.objects.get(CURRENT_KEY), previous);
   }
 });
