@@ -107,7 +107,7 @@ test('device aliases, HEAD, range and scheduled handler retain their contracts',
    await worker.scheduled({}, {DOWNLOADS:f.bucket, GITHUB_TOKEN:'test-only'}, {waitUntil(p){task=p;}});
    await task;
    assert.deepEqual(calls, [
-     ['https://api.github.com/repos/RMinte/TianshanOS/releases/latest', 'error', 'Bearer test-only'],
+     ['https://api.github.com/repos/RMinte/TianshanOS/releases/latest', 'manual', 'Bearer test-only'],
      ['https://files/0', undefined, null], ['https://files/1', undefined, null]
    ]);
  } finally { globalThis.fetch=original; }
