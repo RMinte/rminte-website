@@ -38,7 +38,7 @@ async function latestRelease(fetcher, token) {
     let response;
     try {
       // Never forward the bearer token to a redirect or an asset host.
-      response = await fetcher(GITHUB, { headers, redirect: 'error', signal: AbortSignal.timeout(20000) });
+      response = await fetcher(GITHUB, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) });
     } catch (error) {
       if (attempt >= 3) throw error;
       console.warn('GitHub release lookup failed', { attempt, error: error.name });
